@@ -203,7 +203,7 @@ platform :ios do
       submit_for_review: false,
       run_precheck_before_submit: false,
       force: true
-    ) 
+    )
   end
 
   desc "Increment build number"

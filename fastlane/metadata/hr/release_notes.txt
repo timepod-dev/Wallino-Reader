@@ -1,3 +1,1 @@
-- Wallino Reader sada podržava stvaranje unosa iz običnog teksta i PDF datoteka (radi u aplikaciji i u proširenju za dijeljenje)
-- Novi sepija izgled kao varijanta svijetle teme
-- Ispravci grešaka
+Ispravljeno vraćanje napretka čitanja nakon što aplikacija prijeđe u prvi plan.

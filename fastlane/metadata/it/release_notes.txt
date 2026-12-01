@@ -1,3 +1,1 @@
-- Wallino Reader ora supporta la creazione di voci da testo semplice e file PDF (funziona nell'app e nell'estensione di condivisione)
-- Nuovo tema seppia come variante del tema chiaro
-- Correzioni di bug
+Corretto il ripristino del progresso di lettura dopo che l'app torna in primo piano.

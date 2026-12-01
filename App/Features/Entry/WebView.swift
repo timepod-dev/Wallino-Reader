@@ -133,21 +133,24 @@ import WebKit
                 return 0
             }
 
-            func webViewToLastPosition(in webView: WKWebView) {
-                let position = self.webView.entry.screenPositionForWebView
-                if position > 0 {
-                    // Check if content is actually loaded by verifying contentSize
-                    if webView.scrollView.contentSize.height > webView.bounds.height {
-                        webView.scrollView.setContentOffset(
-                            CGPoint(x: 0.0, y: position),
-                            animated: true
-                        )
-                    } else {
-                        // Content not ready yet, try again after a minimal delay
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                            self.webViewToLastPosition(in: webView)
-                        }
-                    }
+            func webViewToLastPosition(in webView: WKWebView, attempt: Int = 0) {
+                let progress = self.webView.entry.readProgress
+                guard progress > 0 else { return }
+
+                let scrollableHeight = webView.scrollView.contentSize.height - webView.bounds.height
+                if scrollableHeight > 0 {
+                    let target = CGFloat(progress) * scrollableHeight
+                    webView.scrollView.setContentOffset(
+                        CGPoint(x: 0.0, y: target),
+                        animated: false
+                    )
+                    return
+                }
+
+                // Content not ready yet, try again after a minimal delay
+                guard attempt < 40 else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    self.webViewToLastPosition(in: webView, attempt: attempt + 1)
                 }
             }
 
@@ -191,9 +194,22 @@ import WebKit
                 }
             }
 
+            func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+                if !decelerate {
+                    saveProgress(scrollView)
+                }
+            }
+
             func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+                saveProgress(scrollView)
+            }
+
+            private func saveProgress(_ scrollView: UIScrollView) {
+                let scrollableHeight = scrollView.contentSize.height - scrollView.bounds.height
+                guard scrollableHeight > 0 else { return }
+                let fraction = scrollView.contentOffset.y / scrollableHeight
                 context.perform {
-                    self.webView.entry.screenPosition = Float(scrollView.contentOffset.y)
+                    self.webView.entry.readProgress = Float(fraction)
                     try? self.context.save()
                 }
             }
@@ -270,6 +286,7 @@ import WebKit
         func makeNSView(context: Context) -> WKWebView {
             let webView = WKWebView(frame: .zero)
             webView.navigationDelegate = context.coordinator
+            webView.scrollView.delegate = context.coordinator
             loadContent(into: webView, context: context)
 
             return webView
@@ -301,7 +318,7 @@ import WebKit
             Coordinator(self, appSetting: appSetting)
         }
 
-        class Coordinator: NSObject, WKNavigationDelegate {
+        class Coordinator: NSObject, WKNavigationDelegate, NSScrollViewDelegate {
             @CoreDataViewContext var context: NSManagedObjectContext
             var appSetting: AppSetting
 
@@ -320,14 +337,26 @@ import WebKit
                 super.init()
             }
 
-            func webViewToLastPosition() {
-                /*    DispatchQueue.main.async {
-                     self.webView.wkWebView.scrollView.setContentOffset(CGPoint(x: 0.0, y: self.webView.entry.screenPositionForWebView), animated: true)
-                 }*/
+            func webViewToLastPosition(in webView: WKWebView, attempt: Int = 0) {
+                let progress = self.webView.entry.readProgress
+                guard progress > 0 else { return }
+
+                let scrollableHeight = webView.scrollView.contentSize.height - webView.bounds.height
+                if scrollableHeight > 0 {
+                    let target = CGFloat(progress) * scrollableHeight
+                    webView.scrollView.setContentOffset(CGPoint(x: 0.0, y: target))
+                    return
+                }
+
+                // Content not ready yet, try again after a minimal delay
+                guard attempt < 40 else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    self.webViewToLastPosition(in: webView, attempt: attempt + 1)
+                }
             }
 
             func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
-                webViewToLastPosition()
+                webViewToLastPosition(in: webView)
                 webView.fontSizePercent(appSetting.webFontSizePercent)
             }
 
@@ -349,21 +378,37 @@ import WebKit
                     return
                 }
 
-                /* let safariController = SFSafariViewController(url: urlTarget)
-                 safariController.modalPresentationStyle = .overFullScreen
-
-                 UIApplication.shared.open(urlTarget, options: [:], completionHandler: nil)
-                 */
                 decisionHandler(.cancel)
             }
 
-            /*
-             func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-             context.perform {
-             self.webView.entry.screenPosition = Float(scrollView.contentOffset.y)
-             try? self.context.save()
-             }
-             }*/
+            func scrollViewDidScroll(_ scrollView: NSScrollView) {
+                let scrollableHeight = scrollView.contentSize.height - scrollView.bounds.height
+                if scrollableHeight > 0 {
+                    webView.progress = scrollView.contentOffset.y / scrollableHeight
+                } else {
+                    webView.progress = 0
+                }
+            }
+
+            func scrollViewDidEndDragging(_ scrollView: NSScrollView, willDecelerate decelerate: Bool) {
+                if !decelerate {
+                    saveProgress(scrollView)
+                }
+            }
+
+            func scrollViewDidEndScrolling(_ scrollView: NSScrollView) {
+                saveProgress(scrollView)
+            }
+
+            private func saveProgress(_ scrollView: NSScrollView) {
+                let scrollableHeight = scrollView.contentSize.height - scrollView.bounds.height
+                guard scrollableHeight > 0 else { return }
+                let fraction = scrollView.contentOffset.y / scrollableHeight
+                context.perform {
+                    self.webView.entry.readProgress = Float(fraction)
+                    try? self.context.save()
+                }
+            }
         }
     }
 

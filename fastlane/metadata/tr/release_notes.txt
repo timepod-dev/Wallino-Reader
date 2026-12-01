@@ -1,3 +1,1 @@
-- Wallino Reader artık düz metin ve PDF dosyalarından kayıt oluşturabiliyor (uygulamada ve paylaşım uzantısında çalışır)
-- Açık temanın bir varyantı olarak yeni sepya teması
-- Hata düzeltmeleri
+Uygulama öne döndüğünde okuma ilerlemesini geri yükleme düzeltildi.

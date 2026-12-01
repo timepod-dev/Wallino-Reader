@@ -1,3 +1,1 @@
-- Wallino Reader erstellt jetzt Einträge aus reinem Text und PDF-Dateien (funktioniert in der App und in der Share-Erweiterung)
-- Neues Sepia-Design als Variante des hellen Designs
-- Fehlerbehebungen
+Behoben: Lesefortschritt wird nach dem Zurückkehren der App in den Vordergrund wiederhergestellt.

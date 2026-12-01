@@ -1,3 +1,1 @@
-- Wallino Reader ahora crea entradas a partir de texto sin formato y archivos PDF (funciona en la app y en la extensión de compartir)
-- Nuevo tema sepia como variante del tema claro
-- Corrección de errores
+Corregida la restauración del progreso de lectura al volver la app al primer plano.

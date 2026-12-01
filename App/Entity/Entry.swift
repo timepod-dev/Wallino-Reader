@@ -76,11 +76,18 @@ extension Entry {
         objectWillChange.send()
     }
 
-    var screenPositionForWebView: Double {
-        if screenPosition < 0 {
-            return 0.0
+    /// Read progress as a fraction in 0.0...1.0.
+    ///
+    /// `screenPosition` used to store a pixel offset; values above 1.0 are
+    /// legacy and are treated as unknown (reset to 0).
+    var readProgress: Float {
+        get {
+            if screenPosition < 0 || screenPosition > 1 { return 0 }
+            return screenPosition
         }
-        return Double(screenPosition)
+        set {
+            screenPosition = min(1, max(0, newValue))
+        }
     }
 
     var titleHtml: String {

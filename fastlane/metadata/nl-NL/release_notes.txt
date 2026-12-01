@@ -1,3 +1,1 @@
-- Wallino Reader maakt nu artikelen aan op basis van platte tekst en PDF-bestanden (in de app en in de deel-extensie)
-- Nieuw sepia thema als variant van het lichte thema
-- Bugfixes
+Reparatie van het herstellen van de leesvoortgang wanneer de app terugkeert naar de voorgrond.

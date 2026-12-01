@@ -1,3 +1,1 @@
-- Wallino Reader now supports creating an entry from plain text and PDF files (works in the app and in the share extension)
-- Introducing sepia color scheme as light theme variant
-- Bug fixes
+Fixed read progress restoration after the app returns to the foreground. 

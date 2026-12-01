@@ -1,3 +1,1 @@
-- Wallino Reader permet désormais de créer un article à partir de texte brut et de fichiers PDF (dans l'app et dans l'extension de partage)
-- Nouveau thème sépia comme variante du thème clair
-- Corrections de bugs
+Correction de la restauration de la progression de lecture lorsque l'app revient au premier plan.

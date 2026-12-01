@@ -12,8 +12,11 @@ native client that talks to a wallabag server (self-hosted or wallabag.it /
 Framabag) and lets users read, archive, tag, and share saved articles offline.
 
 - Language: Swift (SwiftUI + Combine)
-- Platforms: iOS (primary) and macOS
-- Min targets: iOS 17 (app target); the UI test target requires iOS 26.2+, macOS 11
+- Platforms: iOS / iPadOS only. The macOS target exists in the project but is
+  **not supported and should be disregarded in future sessions** until further
+  notice (it does not build: `App/Features/Entry/AnnotationEditMenu.swift`
+  imports UIKit unconditionally).
+- Min targets: iOS 17 (app target); the UI test target requires iOS 26.2+
 - Xcode project: `wallino-reader.xcodeproj`
 
 ## Renaming (fork divergence)
@@ -48,11 +51,11 @@ defined in the `App/WallinoStoreKit.storekit` StoreKit test configuration.
 | `App/` | Main iOS app target (`Wallino Reader`): views, view models, entities, DI. |
 | `iOS-share_ext/` | Share extension target (`iOS-share_ext`): SwiftUI share sheet that adds entries (links or PDFs) with mark-as-read, favorite, and tag selection. |
 | `Intents/` | Siri/Shortcuts intents (`WallabagIntent`, `AddEntryIntent`). |
-| `macOS/` | macOS app target (minimal — only `Info.plist`). |
+| `macOS/` | macOS app target (minimal — only `Info.plist`). Unsupported; disregard. |
 | `WallabagKit/` | Local Swift package: pure API client for the wallabag REST API. |
 | `SharedLib/` | Local Swift package: shared utilities (Keychain, UserDefaults, RetrieveMode). |
 | `wallabagTests/` | iOS unit tests. |
-| `Tests iOS/`, `Tests macOS/` | Per-platform test targets (Info.plist only). |
+| `Tests iOS/`, `Tests macOS/` | Per-platform test targets (Info.plist only). The macOS one is unsupported; disregard. |
 | `fastlane/` | CI / App Store release tooling (`beta`, `release`, `upload_screenshots`). |
 | `media/`, `instructions_1.md` | Local assets and task notes; UI-test "plain" screenshots land in `media/screenshots/<locale>/` (all git-ignored). |
 | `App/Resources/terms_privacy/` | Bundled legal HTML documents (`terms.html`, `privacy.html`) displayed in-app via `HTMLViewerView`. |
@@ -146,7 +149,7 @@ which still runs its own extraction on the supplied HTML.
 
 - **Entry point:** `App/WallinoApp.swift` (`@main`). Sets up the DI container
   singletons, injects environment objects/values, wires up scene phase handling,
-  and the macOS "Refresh entries" command.
+  and the (unsupported) macOS "Refresh entries" command.
 - **Dependency injection:** uses the **Factory** library (`App/Lib/DependencyInjection.swift`).
   All shared services are registered as `Factory<...>` singletons on `Container`,
   then injected via `@Injected` / `@InjectedObject` / `Container.shared.*`.
@@ -254,6 +257,26 @@ Screen rules, both verified against the running app:
   `"Sepia"`, `"Default Light Theme"` (all 12 registered languages).
 - Tests: `wallabagTests/Features/Setting/AppSettingThemeTests.swift` covers the
   light/dark/auto resolution and the reader stylesheet mapping.
+
+## Read progress persistence
+
+The reader remembers how far the user scrolled through an entry, so an article
+reopens at the same scroll position after the app was backgrounded or
+terminated.
+
+- `Entry.screenPosition` (Core Data) stores the read progress as a fraction in
+  0.0...1.0 (not a pixel offset). The `readProgress` accessor on `Entry` reads
+  and writes it, clamping to 0...1; legacy pixel offsets (> 1.0) are treated as
+  unknown and reset to 0.
+- `WebView` (`App/Features/Entry/WebView.swift`) saves the fraction in
+  `scrollViewDidEndDragging` (when not decelerating) and
+  `scrollViewDidEndDecelerating`, via `saveProgress`, which writes the entry and
+  saves the context only when there is actually scrollable height.
+- On `didFinish`, `webViewToLastPosition` restores the position by setting the
+  content offset to `readProgress × scrollableHeight` (non-animated). It retries
+  up to 40 times (50 ms apart) until the content is laid out, then gives up.
+- The progress is not reset when the entry is marked read; it persists across
+  archive/unarchive.
 
 ## API client (`WallabagKit/`)
 

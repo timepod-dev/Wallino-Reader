@@ -18,6 +18,7 @@ final class AppSync {
 
     private(set) var inProgress = false
     private(set) var progress: Float = 0.0
+    var lastFetchError: String?
 
     @ObservationIgnored
     private lazy var backgroundContext: NSManagedObjectContext = {
@@ -34,8 +35,12 @@ final class AppSync {
         entriesSynced = []
         Task.detached(priority: .userInitiated) { [unowned self] in
             await synchronizeTags()
-            await synchronizeEntries()
+            let didSyncEntries = await synchronizeEntries()
             purge()
+            await processPendingContentRepairs(
+                didSyncEntries: didSyncEntries,
+                syncedIds: Set(entriesSynced)
+            )
             await synchronizeAnnotations()
             await processPendingAutoTags()
             await MainActor.run {
@@ -56,7 +61,8 @@ final class AppSync {
 // MARK: - Entry
 
 extension AppSync {
-    func synchronizeEntries() async {
+    @discardableResult
+    func synchronizeEntries() async -> Bool {
         let itemPerPages = WallabagUserDefaults.itemPerPageDuringSync
         let sequence = EntriesFetcher(session.kit, perPage: itemPerPages)
         do {
@@ -67,8 +73,10 @@ extension AppSync {
                 }
                 try backgroundContext.save()
             }
+            return true
         } catch {
             errorViewModel.setLast(.wallabagKitError(error))
+            return false
         }
     }
 
@@ -117,6 +125,46 @@ extension AppSync {
         }
     }
 
+    /// Finishes article repairs that the share extension could not complete,
+    /// for example because iOS terminated the extension mid-fetch. Runs after
+    /// the entry sync so the local entry exists, and keeps failures queued for
+    /// the next app launch.
+    @MainActor
+    private func processPendingContentRepairs(didSyncEntries: Bool, syncedIds: Set<Int>) async {
+        let pending = WallabagUserDefaults.pendingContentRepairEntryIds
+        guard !pending.isEmpty else { return }
+
+        var remaining: [Int] = []
+        for id in pending {
+            guard let entry = try? coreDataContext.fetch(Entry.fetchOneById(id)).first else {
+                // A completed sync that did not return this id means the entry
+                // no longer exists (for example the extension deleted it but
+                // was terminated before clearing the marker).
+                if didSyncEntries, !syncedIds.contains(id) {
+                    continue
+                }
+                // Not synced yet (or the sync failed), retry next time.
+                remaining.append(id)
+                continue
+            }
+
+            guard ArticleContent.isUnusable(entry.content) else { continue }
+
+            do {
+                try await session.repairContent(entry: entry)
+                if ArticleContent.isUnusable(entry.content) {
+                    remaining.append(id)
+                    lastFetchError = WallabagError.articleUnavailable.localizedDescription
+                }
+            } catch {
+                remaining.append(id)
+                lastFetchError = (error as? WallabagError)?.localizedDescription ?? error.localizedDescription
+            }
+        }
+
+        WallabagUserDefaults.pendingContentRepairEntryIds = remaining
+    }
+
     /// Re-fetches an entry. Tries wallabag's server-side reload first and, when
     /// that fails or still leaves the "content could not be retrieved" placeholder,
     /// falls back to fetching the article on the device and pushing the HTML.
@@ -129,8 +177,20 @@ extension AppSync {
             }
 
             let stillFailed = await MainActor.run { ArticleContent.isUnusable(entry.content) }
-            if stillFailed {
-                try? await session.repairContent(entry: entry)
+            guard stillFailed else { return }
+
+            do {
+                try await session.repairContent(entry: entry)
+                let stillFailedAfterRepair = await MainActor.run { ArticleContent.isUnusable(entry.content) }
+                if stillFailedAfterRepair {
+                    await MainActor.run {
+                        self.lastFetchError = WallabagError.articleUnavailable.localizedDescription
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    self.lastFetchError = (error as? WallabagError)?.localizedDescription ?? error.localizedDescription
+                }
             }
         }
     }

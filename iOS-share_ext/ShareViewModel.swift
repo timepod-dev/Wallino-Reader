@@ -55,6 +55,11 @@ final class ShareViewModel {
     private let onComplete: () -> Void
     private let onCancel: () -> Void
 
+    /// URLs that were already saved, so a retry after a partial failure does
+    /// not create duplicate entries.
+    private var savedURLs: Set<String> = []
+    private var createdEntryIds: [Int] = []
+
     init(
         payload: SharedPayload,
         onComplete: @escaping () -> Void,
@@ -227,31 +232,11 @@ final class ShareViewModel {
 
         do {
             try await ensureAuthenticated()
-            var createdEntryIds: [Int] = []
+            var failed = false
 
             switch payload {
             case let .links(urls, _, _):
-                for url in urls {
-                    var entry: WallabagEntry = try await kit.send(
-                        to: WallabagEntryEndpoint.add(
-                            url: url,
-                            title: pageTitle,
-                            content: contentHTML,
-                            tags: selectedTags,
-                            starred: isStarred,
-                            archived: isRead
-                        )
-                    )
-
-                    // Wallabag could not retrieve the article server-side (anti-bot
-                    // wall, paywall, ...): fetch it on the device and push the HTML.
-                    if ArticleContent.isUnusable(entry.content),
-                       let repaired = await repairedEntry(entry, fallbackURL: url) {
-                        entry = repaired
-                    }
-
-                    createdEntryIds.append(entry.id)
-                }
+                failed = try await saveLinks(urls)
             case let .pdf(url, _, _):
                 guard let content = pdfContent else { return }
 
@@ -268,6 +253,11 @@ final class ShareViewModel {
 
                 createdEntryIds.append(entry.id)
                 try? FileManager.default.removeItem(at: url)
+            }
+
+            if failed {
+                errorMessage = "The article content could not be retrieved. It may require a subscription or sign-in.".localized
+                return
             }
 
             enqueuePendingAutoTagIfNeeded(createdEntryIds)
@@ -311,6 +301,60 @@ final class ShareViewModel {
         if kit.accessToken == nil {
             _ = try await kit.requestTokenAsync()
         }
+    }
+}
+
+extension ShareViewModel {
+    /// Saves each URL and repairs content that wallabag could not fetch on the
+    /// server. Returns `true` when at least one URL could not be repaired; the
+    /// broken entry is deleted again and the sheet stays open to show the error.
+    /// URLs that were already saved are skipped, so a retry does not duplicate
+    /// entries.
+    private func saveLinks(_ urls: [String]) async throws -> Bool {
+        var failed = false
+
+        for url in urls where !savedURLs.contains(url) {
+            var entry: WallabagEntry = try await kit.send(
+                to: WallabagEntryEndpoint.add(
+                    url: url,
+                    title: pageTitle,
+                    content: contentHTML,
+                    tags: selectedTags,
+                    starred: isStarred,
+                    archived: isRead
+                )
+            )
+
+            // Leave a marker in the App Group before the repair runs. If the
+            // extension is terminated mid-repair, the main app can finish the
+            // job the next time it is opened.
+            WallabagUserDefaults.enqueueContentRepair(entry.id)
+
+            // Wallabag could not retrieve the article server-side (anti-bot
+            // wall, paywall, ...): fetch it on the device and push the HTML.
+            // Do not leave a broken entry behind when the fetch also fails.
+            if ArticleContent.isUnusable(entry.content) {
+                guard let repaired = await repairedEntry(entry, fallbackURL: url),
+                      !ArticleContent.isUnusable(repaired.content)
+                else {
+                    do {
+                        try await kit.delete(to: WallabagEntryEndpoint.delete(id: entry.id))
+                        WallabagUserDefaults.removeContentRepair(entry.id)
+                    } catch {
+                        // Keep the marker so the main app can finish the repair.
+                    }
+                    failed = true
+                    continue
+                }
+                entry = repaired
+            }
+
+            WallabagUserDefaults.removeContentRepair(entry.id)
+            savedURLs.insert(url)
+            createdEntryIds.append(entry.id)
+        }
+
+        return failed
     }
 }
 

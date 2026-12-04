@@ -5,12 +5,26 @@ struct MainView: View {
     @EnvironmentObject var appState: AppState
     @Environment(PlayerPublisher.self) var player
     @Environment(Router.self) var router: Router
+    @Environment(AppSync.self) var appSync: AppSync
 
     var body: some View {
-        if appState.registred || ProcessInfo.processInfo.arguments.contains("-skipLogin") {
-            mainView
-        } else {
-            RegistrationView()
+        Group {
+            if appState.registred || ProcessInfo.processInfo.arguments.contains("-skipLogin") {
+                mainView
+            } else {
+                RegistrationView()
+            }
+        }
+        .alert(
+            "Error",
+            isPresented: Binding(
+                get: { appSync.lastFetchError != nil },
+                set: { if !$0 { appSync.lastFetchError = nil } }
+            )
+        ) {
+            Button("Ok", role: .cancel) {}
+        } message: {
+            Text(appSync.lastFetchError ?? "")
         }
     }
 

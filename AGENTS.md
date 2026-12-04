@@ -87,6 +87,9 @@ defined in the `App/WallinoStoreKit.storekit` StoreKit test configuration.
 - `ShareView.swift` / `ShareViewModel.swift` provide the form (mark-as-read,
   favorite, tag multi-select with search and inline tag creation). Save issues
   one `POST /api/entries` per detected URL, applying the same options to each.
+  When the server content is unusable and the device repair also fails, only
+  that URL's entry is deleted, the sheet stays open, and an error is shown.
+  URLs that were already saved are skipped on retry so they are not duplicated.
   In PDF mode the sheet shows a PDF icon with the file name and page count
   instead of the URL, plus editable `Title` and optional Domain name fields
   (`EntryLink` builds the fake `https://<host>/pdf/<uuid>` URL), and posts a
@@ -123,24 +126,42 @@ which still runs its own extraction on the supplied HTML.
   example The Telegraph) that a server-side fetch receives instead of the
   article. They look like readable text, so the other checks miss them. Markers:
   `ak_ref_id`, `akamai reference number`, `tollbit.dev`, "unusual activity on
-  this connection", "not authorized to access this content". It is part of
-  `isUnusable`, so every repair/refetch path picks it up automatically.
+  this connection", "not authorized to access this content". It also catches
+  short plain-text CDN/WAF bodies such as Fastly's 9-byte `Forbidden` (The
+  Guardian). That check only inspects bodies up to 500 characters and requires
+  an exact phrase match (`forbidden`, `403 forbidden`, `access denied`, ...),
+  because the same words occur in real article text and the full fetched
+  article must not be flagged. It is part of `isUnusable`, so every
+  repair/refetch path picks it up automatically.
   Possible follow-up if this proves insufficient: fetch on the device *before*
   the `POST /api/entries` and pass `content`/`title` on the add request, so the
   server never stores its blocked response in the first place (costs one extra
   device request per add).
-- `WallabagSession.addEntry` auto-repairs failed content after `POST
+- `WallabagSession.addEntry(url:)` auto-repairs failed content after `POST
   /api/entries`; `WallabagSession.repairContent(entry:)` does the same for an
   existing entry. Both send the HTML via `PATCH /api/entries/{id}.json` with
   `content` (plus `title`); wallabag treats that as manual content, skips the
-  server fetch, and runs `cleanupHtml`/extraction on it.
+  server fetch, and runs `cleanupHtml`/extraction on it. When the device repair
+  also fails, the new entry is deleted and `WallabagError.articleUnavailable`
+  is thrown. `repairContent(entry:)` throws instead of returning silently.
 - Repair paths trigger on `ArticleContent.isUnusable` and skip the PATCH when
   the device fetch throws, so a JS-only page cannot overwrite the server entry
-  or its title with a shell.
-- The share extension applies the same fallback after its per-URL POST.
+  or its title with a shell. The share extension applies the same fallback after
+  its per-URL `POST` and deletes the unusable entry when the repair fails.
+- Repair failures are shown to the user: `AddEntryView` alerts on
+  `AddEntryModel.errorMessage`, and `MainView` shows a global alert bound to
+  `AppSync.lastFetchError` (used by refetch and by the pending-repair queue).
+- Pending repairs: before fetching, the add paths write the entry id to
+  `WallabagUserDefaults.pendingContentRepairEntryIds` (App Group). It is cleared
+  after a successful repair, after the broken entry is deleted, or when the
+  content is already usable. `AppState.initSession()` triggers a sync when the
+  queue is non-empty, and `AppSync.processPendingContentRepairs` repairs the
+  entries after `synchronizeEntries`. A failed repair keeps the id queued and
+  sets `lastFetchError`; ids that a completed sync does not return are dropped.
 - The entry "Refetch" action (entry toolbar menu + entry-row long-press context
   menu) tries the server `PATCH /api/entries/{id}/reload` first and falls back to
-  the device fetch when it fails or content is still unusable.
+  the device fetch when it fails or content is still unusable. A failed device
+  fetch sets `AppSync.lastFetchError`.
 - When `entry.content` is unusable, `EntryView` shows an "Article unavailable"
   view with "Open in Safari" and "Refetch" instead of a blank reader.
 - `WebView` reloads when `entry.content` changes so a refetch/repair is visible.
@@ -396,7 +417,8 @@ key sets in sync. Currently, only 12 languages are registered. When changing, ad
   request bodies carry `content`/`title`).
 - `SharedLib/Tests/SharedLibTests/` for shared utilities
   (e.g. `Features/ArticleFetch/ArticleFetcherTests.swift` for title scraping,
-  `ArticleContent.isFetchingError`, anti-bot block-page detection, and
+  `ArticleContent.isFetchingError`, anti-bot block-page and short plain-text
+  block-body detection (including the "forbidden" false-positive guard), and
   JavaScript-shell detection, and
   `Features/PDFImport/PDFTextExtractorTests.swift`, which builds PDF fixtures with
   Core Graphics for reading order, two-column pages, hyphenation, escaping,

@@ -32,6 +32,7 @@ final class AddEntryModel {
     var submitting: Bool = false
     var succeeded: Bool = false
     var addedCount: Int = 0
+    var errorMessage: String?
 
     var pdfFileName: String?
     var pdfTitle: String = ""
@@ -107,7 +108,9 @@ final class AddEntryModel {
             await autoTag(addedEntries)
             clearInput()
             try await Task.sleep(for: .seconds(3))
-        } catch {}
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     // MARK: - PDF import

@@ -229,6 +229,17 @@ struct AddEntryView: View {
                 )
             }
         }
+        .alert(
+            "Error",
+            isPresented: Binding(
+                get: { model.errorMessage != nil },
+                set: { if !$0 { model.errorMessage = nil } }
+            )
+        ) {
+            Button("Ok", role: .cancel) {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
     }
 }
 

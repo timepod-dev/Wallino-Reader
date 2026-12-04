@@ -78,6 +78,26 @@ final class ArticleFetcherTests: XCTestCase {
         XCTAssertTrue(ArticleContent.isUnusable(text))
     }
 
+    func testPlainTextForbiddenBodyIsUnusable() {
+        XCTAssertTrue(ArticleContent.isAccessBlocked("Forbidden"))
+        XCTAssertTrue(ArticleContent.isUnusable("Forbidden"))
+        XCTAssertTrue(ArticleContent.isAccessBlocked("<p>Forbidden</p>"))
+    }
+
+    func testOtherPlainTextBlockBodiesAreUnusable() {
+        XCTAssertTrue(ArticleContent.isAccessBlocked("403 Forbidden"))
+        XCTAssertTrue(ArticleContent.isAccessBlocked("Access Denied"))
+        XCTAssertTrue(ArticleContent.isAccessBlocked("Access Denied."))
+        XCTAssertTrue(ArticleContent.isAccessBlocked("Request blocked"))
+    }
+
+    func testForbiddenInsideLongArticleIsNotAccessBlocked() {
+        let filler = String(repeating: "The chip sales are largely forbidden by US law. ", count: 40)
+        let content = "<html><body><p>\(filler)</p></body></html>"
+        XCTAssertFalse(ArticleContent.isAccessBlocked(content))
+        XCTAssertFalse(ArticleContent.isUnusable(content))
+    }
+
     func testNormalArticleIsNotAccessBlocked() {
         let content = "<p>Chinas Exportmotor ist ein Zeichen der Schwäche.</p>"
         XCTAssertFalse(ArticleContent.isAccessBlocked(content))

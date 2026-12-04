@@ -35,8 +35,8 @@ final class AppState: ObservableObject {
                 await session.requestSession(clientId: WallabagUserDefaults.clientId, clientSecret: WallabagUserDefaults.clientSecret, username: WallabagUserDefaults.login, password: WallabagUserDefaults.password)
             }
 
-            if UserDefaults.standard.bool(forKey: "refreshOnStartup") || hasPendingAutoTags() {
-                await appSync.requestSync()
+            if UserDefaults.standard.bool(forKey: "refreshOnStartup") || hasPendingAutoTags() || hasPendingContentRepairs() {
+                appSync.requestSync()
             }
 
             await fetchConfig()
@@ -48,6 +48,12 @@ final class AppState: ObservableObject {
     private func hasPendingAutoTags() -> Bool {
         guard #available(iOS 26.0, macOS 26.0, *) else { return false }
         return !WallabagUserDefaults.pendingAutoTagEntryIds.isEmpty
+    }
+
+    /// Whether the share extension left entries whose content still needs to be
+    /// fetched on the device (e.g. because the extension was terminated).
+    private func hasPendingContentRepairs() -> Bool {
+        !WallabagUserDefaults.pendingContentRepairEntryIds.isEmpty
     }
 
     func logout() {

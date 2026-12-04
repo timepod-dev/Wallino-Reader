@@ -1,8 +1,10 @@
 import Foundation
+import SharedLib
 
 enum WallabagError: Error {
     case syncError(String)
     case wallabagKitError(Error)
+    case articleUnavailable
 }
 
 extension WallabagError: LocalizedError {
@@ -17,6 +19,8 @@ extension WallabagError: LocalizedError {
             default:
                 error.localizedDescription
             }
+        case .articleUnavailable:
+            "The article content could not be retrieved. It may require a subscription or sign-in.".localized
         }
     }
 }

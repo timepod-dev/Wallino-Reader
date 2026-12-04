@@ -87,12 +87,29 @@ final class WallabagSession: ObservableObject {
     func addEntry(url: String) async throws -> Entry {
         var wallabagEntry: WallabagEntry = try await kit.send(to: WallabagEntryEndpoint.add(url: url, title: nil, content: nil, tags: [], starred: false, archived: false))
 
+        // Leave a marker before the repair runs, so a terminated app can finish
+        // the fetch the next time it is opened.
+        WallabagUserDefaults.enqueueContentRepair(wallabagEntry.id)
+
         // When the server cannot retrieve the article (anti-bot wall, paywall,
         // stale site config), fetch it on the device and push the HTML back.
-        if ArticleContent.isUnusable(wallabagEntry.content),
-           let repaired = try? await repairContent(id: wallabagEntry.id, url: wallabagEntry.url ?? url) {
+        if ArticleContent.isUnusable(wallabagEntry.content) {
+            guard let repaired = try? await repairContent(id: wallabagEntry.id, url: wallabagEntry.url ?? url) else {
+                // Do not leave a broken entry behind.
+                do {
+                    try await performAuthenticated {
+                        try await kit.delete(to: WallabagEntryEndpoint.delete(id: wallabagEntry.id))
+                    }
+                    WallabagUserDefaults.removeContentRepair(wallabagEntry.id)
+                } catch {
+                    // Keep the marker so a later launch can finish the repair.
+                }
+                throw WallabagError.articleUnavailable
+            }
             wallabagEntry = repaired
         }
+
+        WallabagUserDefaults.removeContentRepair(wallabagEntry.id)
 
         let entry = Entry(context: coreDataContext)
         entry.hydrate(from: wallabagEntry)
@@ -123,7 +140,7 @@ final class WallabagSession: ObservableObject {
     func repairContent(entry: Entry) async throws {
         let (id, url) = await MainActor.run { (entry.id, entry.url) }
         guard let url, let repaired = try await repairContent(id: id, url: url) else {
-            return
+            throw WallabagError.articleUnavailable
         }
 
         await MainActor.run {

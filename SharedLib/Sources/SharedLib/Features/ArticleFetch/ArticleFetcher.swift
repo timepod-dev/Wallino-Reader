@@ -35,12 +35,40 @@ public enum ArticleContent {
         return isFetchingError(content) || isLikelyJavaScriptShell(content) || isAccessBlocked(content)
     }
 
+    /// Short plain-text bodies that a CDN/WAF layer returns instead of the
+    /// article (for example Fastly's 9-byte "Forbidden" for The Guardian).
+    /// The same words can appear in a real article, so a body only counts as
+    /// blocked when its visible text is short and matches one phrase exactly.
+    private static let plainTextBlockBodies: Set<String> = [
+        "forbidden",
+        "403 forbidden",
+        "access denied",
+        "access forbidden",
+        "request blocked",
+        "error 403",
+        "unauthorized",
+        "not authorized",
+    ]
+
     /// Detects anti-bot / licensing block pages (Akamai, TollBit, ...) that a
     /// server-side fetch often receives instead of the article. They contain
     /// plenty of readable text, so the other checks cannot catch them.
     public static func isAccessBlocked(_ content: String?) -> Bool {
         guard let content, !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return false
+        }
+
+        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Only inspect short bodies here: it keeps the regex-based text
+        // extraction off full article HTML, and it avoids matching the word
+        // "forbidden" inside real prose.
+        if trimmed.count <= 500 {
+            let visible = visibleText(from: trimmed)
+                .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+                .lowercased()
+            if visible.count <= 80, plainTextBlockBodies.contains(visible) {
+                return true
+            }
         }
 
         let markers = [

@@ -1,1 +1,3 @@
-Uygulama öne döndüğünde okuma ilerlemesini geri yükleme düzeltildi.
+Bir sitenin „forbidden“ hatasıyla engellediği makaleler artık uygulama tarafından doğrudan alınıyor, böylece yine de kaydedilip okunabiliyor.
+
+Uygulamadan ayrılıp geri dönüldüğünde okuma konumu artık korunuyor ve uygulama ön plana döndüğünde yaşanabilen bir çökme giderildi.

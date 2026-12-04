@@ -6,10 +6,41 @@ import WallabagKit
 import WebKit
 
 #if os(iOS)
+    /// Scroll progress math for the reader. Progress is a fraction of the
+    /// scrollable height, measured from the top of the content including the
+    /// content insets so it survives layout and inset changes.
+    private enum ReadProgress {
+        static func scrollableHeight(of scrollView: UIScrollView) -> CGFloat {
+            scrollView.contentSize.height
+                + scrollView.adjustedContentInset.top
+                + scrollView.adjustedContentInset.bottom
+                - scrollView.bounds.height
+        }
+
+        static func fraction(of scrollView: UIScrollView) -> Double {
+            let height = scrollableHeight(of: scrollView)
+            guard height > 0 else { return 0 }
+            let offset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+            return Double(min(1, max(0, offset / height)))
+        }
+
+        static func isAtTop(_ scrollView: UIScrollView) -> Bool {
+            let topOffset = -scrollView.adjustedContentInset.top
+            return scrollView.contentOffset.y <= max(topOffset + 8, 8)
+        }
+
+        static func contentOffset(for progress: Float, in scrollView: UIScrollView) -> CGFloat? {
+            let height = scrollableHeight(of: scrollView)
+            guard height > 0 else { return nil }
+            return -scrollView.adjustedContentInset.top + CGFloat(progress) * height
+        }
+    }
+
     struct WebView: UIViewRepresentable {
         var entry: Entry
         @EnvironmentObject var appSetting: AppSetting
         @Environment(\.colorScheme) private var colorScheme
+        @Environment(\.scenePhase) private var scenePhase
         @Binding var progress: Double
         var annotationEditor: AnnotationEditorViewModel
         /// Space reserved at the top for the overlay (progress bar and tags) that
@@ -32,6 +63,7 @@ import WebKit
             /// Light theme stylesheet of the last render, so switching the theme
             /// reloads an already open article.
             var lastLoadedThemeStyleSheet: String?
+            private var lastScenePhase: ScenePhase?
 
             init(_ webView: WebView, appSetting: AppSetting) {
                 self.webView = webView
@@ -133,14 +165,59 @@ import WebKit
                 return 0
             }
 
+            /// Saves the position when the scene leaves the foreground and
+            /// restores it when it becomes active again.
+            ///
+            /// WebKit resets the scroll view offset when the app resumes without
+            /// reloading the page or calling `didFinish`, so the `didFinish`
+            /// restore never runs. Restoring is limited to the top of the article
+            /// and a saved progress above zero, so an already positioned reader
+            /// is never scrolled up by a stale offset.
+            func handleScenePhase(_ scenePhase: ScenePhase, in webView: WKWebView) {
+                guard let previous = lastScenePhase else {
+                    lastScenePhase = scenePhase
+                    return
+                }
+                guard previous != scenePhase else { return }
+                lastScenePhase = scenePhase
+
+                switch scenePhase {
+                case .active:
+                    restoreAfterForeground(in: webView)
+                case .inactive, .background:
+                    if previous == .active || previous == .inactive {
+                        saveProgress(webView.scrollView)
+                    }
+                @unknown default:
+                    break
+                }
+            }
+
+            private func restoreAfterForeground(in webView: WKWebView) {
+                // WebKit may reset the offset slightly after the scene becomes
+                // active, so check a few times instead of only once.
+                for delay in [0.0, 0.35, 1.0] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webView] in
+                        guard let self, let webView else { return }
+                        self.restoreProgressIfAtTop(in: webView)
+                    }
+                }
+            }
+
+            private func restoreProgressIfAtTop(in webView: WKWebView) {
+                guard self.webView.entry.readProgress > 0,
+                      ReadProgress.isAtTop(webView.scrollView) else { return }
+
+                webViewToLastPosition(in: webView)
+            }
+
             func webViewToLastPosition(in webView: WKWebView, attempt: Int = 0) {
                 let progress = self.webView.entry.readProgress
                 guard progress > 0 else { return }
 
-                let scrollableHeight = webView.scrollView.contentSize.height - webView.bounds.height
-                if scrollableHeight > 0 {
-                    let target = CGFloat(progress) * scrollableHeight
-                    webView.scrollView.setContentOffset(
+                let scrollView = webView.scrollView
+                if let target = ReadProgress.contentOffset(for: progress, in: scrollView) {
+                    scrollView.setContentOffset(
                         CGPoint(x: 0.0, y: target),
                         animated: false
                     )
@@ -186,12 +263,7 @@ import WebKit
             }
 
             func scrollViewDidScroll(_ scrollView: UIScrollView) {
-                let scrollableHeight = scrollView.contentSize.height - scrollView.bounds.height
-                if scrollableHeight > 0 {
-                    webView.progress = scrollView.contentOffset.y / scrollableHeight
-                } else {
-                    webView.progress = 0
-                }
+                webView.progress = ReadProgress.fraction(of: scrollView)
             }
 
             func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
@@ -205,9 +277,8 @@ import WebKit
             }
 
             private func saveProgress(_ scrollView: UIScrollView) {
-                let scrollableHeight = scrollView.contentSize.height - scrollView.bounds.height
-                guard scrollableHeight > 0 else { return }
-                let fraction = scrollView.contentOffset.y / scrollableHeight
+                guard ReadProgress.scrollableHeight(of: scrollView) > 0 else { return }
+                let fraction = ReadProgress.fraction(of: scrollView)
                 context.perform {
                     self.webView.entry.readProgress = Float(fraction)
                     try? self.context.save()
@@ -241,6 +312,7 @@ import WebKit
         }
 
         func updateUIView(_ webView: WKWebView, context: Context) {
+            context.coordinator.handleScenePhase(scenePhase, in: webView)
             webView.fontSizePercent(appSetting.webFontSizePercent)
             applyTopInset(to: webView)
             loadContent(into: webView, context: context)

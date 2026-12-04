@@ -27,19 +27,23 @@ final class AppSync {
         return context
     }()
 
-    private var entriesSynced: [Int] = []
     private var tags: [Int: Tag] = [:]
 
+    /// Starts a sync unless one is already running. Runs only from the main
+    /// actor so `inProgress` cannot be set twice by two overlapping calls.
+    @MainActor
     func requestSync() {
+        guard !inProgress else { return }
+
+        inProgress = true
         progress = 0
-        entriesSynced = []
         Task.detached(priority: .userInitiated) { [unowned self] in
             await synchronizeTags()
-            let didSyncEntries = await synchronizeEntries()
-            purge()
+            let result = await synchronizeEntries()
+            await purge(syncedIds: result.syncedIds)
             await processPendingContentRepairs(
-                didSyncEntries: didSyncEntries,
-                syncedIds: Set(entriesSynced)
+                didSyncEntries: result.didSync,
+                syncedIds: result.syncedIds
             )
             await synchronizeAnnotations()
             await processPendingAutoTags()
@@ -47,7 +51,6 @@ final class AppSync {
                 self.inProgress = false
             }
         }
-        inProgress = true
     }
 
     @MainActor
@@ -61,28 +64,41 @@ final class AppSync {
 // MARK: - Entry
 
 extension AppSync {
+    struct EntrySyncResult {
+        let didSync: Bool
+        let syncedIds: Set<Int>
+    }
+
     @discardableResult
-    func synchronizeEntries() async -> Bool {
+    func synchronizeEntries() async -> EntrySyncResult {
         let itemPerPages = WallabagUserDefaults.itemPerPageDuringSync
         let sequence = EntriesFetcher(session.kit, perPage: itemPerPages)
+        var syncedIds: Set<Int> = []
         do {
             for try await data in sequence {
-                handleEntries(data.0)
+                let pageIds = await backgroundContext.perform { [unowned self] in
+                    self.handleEntries(data.0)
+                    return Set(data.0.map(\.id))
+                }
+                syncedIds.formUnion(pageIds)
                 await MainActor.run {
                     self.progress = data.1
                 }
-                try backgroundContext.save()
+                try await backgroundContext.perform { [unowned self] in
+                    try self.backgroundContext.save()
+                }
             }
-            return true
+            return EntrySyncResult(didSync: true, syncedIds: syncedIds)
         } catch {
-            errorViewModel.setLast(.wallabagKitError(error))
-            return false
+            await MainActor.run {
+                self.errorViewModel.setLast(.wallabagKitError(error))
+            }
+            return EntrySyncResult(didSync: false, syncedIds: syncedIds)
         }
     }
 
     private func handleEntries(_ wallabagEntries: [WallabagEntry]) {
         for wallabagEntry in wallabagEntries {
-            entriesSynced.append(wallabagEntry.id)
             if let entry = try? backgroundContext.fetch(Entry.fetchOneById(wallabagEntry.id)).first {
                 update(entry, with: wallabagEntry)
             } else {
@@ -102,26 +118,28 @@ extension AppSync {
         applyTag(from: wallabagEntry, to: entry)
     }
 
-    private func purge() {
-        if entriesSynced.count == 0 {
+    private func purge(syncedIds: Set<Int>) async {
+        guard !syncedIds.isEmpty else {
             return
         }
 
-        let fetchRequest = Entry.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "NOT (id IN %@)", argumentArray: [entriesSynced])
+        await backgroundContext.perform { [unowned self] in
+            let fetchRequest = Entry.fetchRequest()
+            fetchRequest.predicate = NSPredicate(format: "NOT (id IN %@)", argumentArray: [Array(syncedIds)])
 
-        do {
-            let entriesToDelete = try backgroundContext.fetch(fetchRequest)
-            for entryToDelete in entriesToDelete {
-                guard let entryToDelete = entryToDelete as? NSManagedObject else { fatalError() }
+            do {
+                let entriesToDelete = try self.backgroundContext.fetch(fetchRequest)
+                for entryToDelete in entriesToDelete {
+                    guard let entryToDelete = entryToDelete as? NSManagedObject else { fatalError() }
 
-                backgroundContext.delete(entryToDelete)
+                    self.backgroundContext.delete(entryToDelete)
+                }
+                if self.backgroundContext.hasChanges {
+                    try self.backgroundContext.save()
+                }
+            } catch {
+                logger.error("Error in batch delete")
             }
-            if backgroundContext.hasChanges {
-                try backgroundContext.save()
-            }
-        } catch {
-            logger.error("Error in batch delete")
         }
     }
 
@@ -223,30 +241,32 @@ extension AppSync {
     private func synchronizeTags() async {
         do {
             let remoteTags = try await fetchTags()
-            let remoteIds = Set(remoteTags.map(\.id))
-            var fetchedTags: [Int: Tag] = [:]
+            await backgroundContext.perform { [unowned self] in
+                let remoteIds = Set(remoteTags.map(\.id))
+                var fetchedTags: [Int: Tag] = [:]
 
-            for wallabagTag in remoteTags {
-                if let tag = try? backgroundContext.fetch(Tag.fetchOneById(wallabagTag.id)).first {
-                    fetchedTags[tag.id] = tag
-                } else {
-                    let tag = Tag(context: backgroundContext)
-                    tag.id = wallabagTag.id
-                    tag.label = wallabagTag.label
-                    tag.slug = wallabagTag.slug
-                    fetchedTags[wallabagTag.id] = tag
+                for wallabagTag in remoteTags {
+                    if let tag = try? self.backgroundContext.fetch(Tag.fetchOneById(wallabagTag.id)).first {
+                        fetchedTags[tag.id] = tag
+                    } else {
+                        let tag = Tag(context: self.backgroundContext)
+                        tag.id = wallabagTag.id
+                        tag.label = wallabagTag.label
+                        tag.slug = wallabagTag.slug
+                        fetchedTags[wallabagTag.id] = tag
+                    }
                 }
-            }
 
-            // wallabag only returns tags that are still attached to at least one
-            // entry. Anything else is unused on the server, so drop the local copy.
-            let localTags = (try? backgroundContext.fetch(Tag.fetchRequestSorted())) ?? []
-            for tag in localTags where !remoteIds.contains(tag.id) {
-                backgroundContext.delete(tag)
-            }
+                // wallabag only returns tags that are still attached to at least one
+                // entry. Anything else is unused on the server, so drop the local copy.
+                let localTags = (try? self.backgroundContext.fetch(Tag.fetchRequestSorted())) ?? []
+                for tag in localTags where !remoteIds.contains(tag.id) {
+                    self.backgroundContext.delete(tag)
+                }
 
-            tags = fetchedTags
-            try backgroundContext.save()
+                self.tags = fetchedTags
+                try? self.backgroundContext.save()
+            }
         } catch _ {}
     }
 }
@@ -255,20 +275,30 @@ extension AppSync {
 
 extension AppSync {
     private func synchronizeAnnotations() async {
-        let entries = (try? backgroundContext.fetch(Entry.fetchRequestSorted())) ?? []
+        let entryIds = await backgroundContext.perform { [unowned self] in
+            (try? self.backgroundContext.fetch(Entry.fetchRequestSorted()))?.map(\.id) ?? []
+        }
 
-        for entry in entries {
+        for id in entryIds {
             let annotations: [WallabagAnnotation]
             do {
-                annotations = try await session.kit.fetchAnnotations(for: entry.id)
+                annotations = try await session.kit.fetchAnnotations(for: id)
             } catch {
                 continue
             }
-            applyAnnotations(annotations, to: entry)
+
+            await backgroundContext.perform { [unowned self] in
+                guard let entry = try? self.backgroundContext.fetch(Entry.fetchOneById(id)).first else {
+                    return
+                }
+                self.applyAnnotations(annotations, to: entry)
+            }
         }
 
-        if backgroundContext.hasChanges {
-            try? backgroundContext.save()
+        await backgroundContext.perform { [unowned self] in
+            if self.backgroundContext.hasChanges {
+                try? self.backgroundContext.save()
+            }
         }
     }
 

@@ -168,12 +168,14 @@ final class WallabagSession: ObservableObject {
         return repaired
     }
 
-    func update(_ entry: Entry, parameters: WallabagKit.Parameters) async throws {
-        _ = try await kit.send(to: WallabagEntryEndpoint.update(id: entry.id, parameters: parameters))
+    /// Updates the entry on the server. Takes the id rather than the managed
+    /// object so callers can use it off the main queue.
+    func update(entryId: Int, parameters: WallabagKit.Parameters) async throws {
+        _ = try await kit.send(to: WallabagEntryEndpoint.update(id: entryId, parameters: parameters))
     }
 
-    func delete(entry: Entry) async throws {
-        _ = try await kit.send(to: WallabagEntryEndpoint.delete(id: entry.id))
+    func delete(entryId: Int) async throws {
+        _ = try await kit.send(to: WallabagEntryEndpoint.delete(id: entryId))
     }
 
     func add(tag: String, for entry: Entry) async throws {

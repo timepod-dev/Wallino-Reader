@@ -1,1 +1,3 @@
-Corregida la restauración del progreso de lectura al volver la app al primer plano.
+Los artículos que una web bloquea con el error «forbidden» ahora los descarga directamente la app, así que se pueden seguir guardando y leyendo.
+
+La posición de lectura se mantiene al salir de la app y volver a ella, y se ha corregido un fallo que podía cerrar la aplicación al volver al primer plano.

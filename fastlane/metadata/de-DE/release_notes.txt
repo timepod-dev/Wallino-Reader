@@ -1,1 +1,3 @@
-Behoben: Lesefortschritt wird nach dem Zurückkehren der App in den Vordergrund wiederhergestellt.
+Artikel, die eine Website mit dem Fehler „Forbidden“ blockiert, lädt die App jetzt direkt, so dass sie trotzdem gespeichert und gelesen werden können.
+
+Die Leseposition wird jetzt auch nach dem Wechsel in den Hintergrund und zurück beibehalten. Außerdem wurde ein Absturz behoben, der beim Zurückkehren der App in den Vordergrund auftreten konnte.

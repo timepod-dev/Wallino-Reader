@@ -1,1 +1,3 @@
-Ispravljeno vraćanje napretka čitanja nakon što aplikacija prijeđe u prvi plan.
+Članke koje web-stranica blokira pogreškom „forbidden“ aplikacija sada preuzima izravno, pa se i dalje mogu spremiti i čitati.
+
+Napredak čitanja sada se pamti kada napustite aplikaciju i vratite se u nju, a ispravljen je i pad aplikacije koji se mogao dogoditi pri povratku u prvi plan.

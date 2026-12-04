@@ -186,6 +186,13 @@ which still runs its own extraction on the supplied HTML.
     `performAuthenticated`, which re-authenticates and retries once on an auth
     failure.
   - `AppSync` / `CoreDataSync` (`App/Features/Sync/`) — server sync.
+    `AppSync.requestSync()` is `@MainActor` and ignores a second call while a
+    sync is running (`inProgress`), so overlapping foreground, pull-to-refresh
+    and button triggers cannot stack. All `backgroundContext` work runs through
+    `backgroundContext.perform`, and entry/tag/annotation objects never cross
+    queues. `CoreDataSync` captures the entry id and flags on the main queue
+    before the network task, and a change that only touches `screenPosition`
+    (read progress) is not pushed to the server.
   - `Theme`, `LightTheme`, `ThemePalette`, `ThemeSurface` (see "Appearance &
     light themes (sepia)" below), `WallabagError`, etc.
 - **Features (`App/Features/`)**: one folder per feature area — `Entry`, `Tag`,
@@ -292,10 +299,20 @@ terminated.
 - `WebView` (`App/Features/Entry/WebView.swift`) saves the fraction in
   `scrollViewDidEndDragging` (when not decelerating) and
   `scrollViewDidEndDecelerating`, via `saveProgress`, which writes the entry and
-  saves the context only when there is actually scrollable height.
+  saves the context only when there is actually scrollable height. It also saves
+  when the scene leaves the foreground (`.inactive`/`.background`), so a scroll
+  that ends without a callback is not lost.
+- WebKit resets the scroll view offset when the app is resumed without a page
+  reload, and no `didFinish` fires. `WebView` therefore watches `scenePhase` and
+  on `.active` re-applies `readProgress` after a short delay (three checks within
+  one second). It only restores when `readProgress > 0` and the current offset is
+  at the top, so an already positioned reader is never scrolled up by a stale
+  offset (the upstream #370 bug).
 - On `didFinish`, `webViewToLastPosition` restores the position by setting the
   content offset to `readProgress × scrollableHeight` (non-animated). It retries
   up to 40 times (50 ms apart) until the content is laid out, then gives up.
+  `scrollableHeight` includes the adjusted content insets, so the fraction is
+  measured from the top of the content rather than the raw offset.
 - The progress is not reset when the entry is marked read; it persists across
   archive/unarchive.
 
@@ -413,6 +430,8 @@ key sets in sync. Currently, only 12 languages are registered. When changing, ad
   domain normalization, and fake URL generation for text and PDF entries.
   `Features/Setting/AppSettingThemeTests.swift` covers the theme resolution
   (light, dark, auto) and the reader stylesheet of the sepia light theme.
+  `Features/Entry/EntryReadProgressTests.swift` covers the `readProgress`
+  clamping and the legacy pixel-offset handling.
 - `WallabagKit/Tests/WallabagKitTests/` for the API client (e.g. add/update
   request bodies carry `content`/`title`).
 - `SharedLib/Tests/SharedLibTests/` for shared utilities

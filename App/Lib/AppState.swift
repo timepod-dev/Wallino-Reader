@@ -21,6 +21,7 @@ final class AppState: ObservableObject {
         registred = WallabagUserDefaults.registred
     }
 
+    @MainActor
     func initSession() async {
         if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
             logger.info("UI testing mode: skipping session refresh, sync and config fetch")

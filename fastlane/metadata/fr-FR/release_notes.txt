@@ -1,1 +1,3 @@
-Correction de la restauration de la progression de lecture lorsque l'app revient au premier plan.
+Les articles qu'un site bloqué par une erreur « forbidden » sont désormais récupérés directement par l'app, qui peut donc toujours les enregistrer et les lire.
+
+La position de lecture est désormais conservée après avoir quitté l'app et y être revenu, et un plantage qui pouvait survenir au retour de l'app au premier plan a été corrigé.

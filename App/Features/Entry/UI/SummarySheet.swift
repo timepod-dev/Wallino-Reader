@@ -31,7 +31,7 @@ struct SummarySheet: View {
                     }
                 }
             }
-            .background(palette.background)
+            .background(viewModel.isLoading ? Color.clear : palette.background)
             .navigationTitle("Summary")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)

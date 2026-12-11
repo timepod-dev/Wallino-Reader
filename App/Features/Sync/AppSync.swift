@@ -166,11 +166,11 @@ extension AppSync {
                 continue
             }
 
-            guard ArticleContent.isUnusable(entry.content) else { continue }
+            guard ArticleContent.isUnusable(entry.content) || ArticleContent.isThin(entry.content) else { continue }
 
             do {
                 try await session.repairContent(entry: entry)
-                if ArticleContent.isUnusable(entry.content) {
+                if ArticleContent.isUnusable(entry.content) || ArticleContent.isThin(entry.content) {
                     remaining.append(id)
                     lastFetchError = WallabagError.articleUnavailable.localizedDescription
                 }
@@ -194,12 +194,16 @@ extension AppSync {
                 logger.info("Server reload failed for entry \(entry.id), falling back to device fetch")
             }
 
-            let stillFailed = await MainActor.run { ArticleContent.isUnusable(entry.content) }
+            let stillFailed = await MainActor.run {
+                ArticleContent.isUnusable(entry.content) || ArticleContent.isThin(entry.content)
+            }
             guard stillFailed else { return }
 
             do {
                 try await session.repairContent(entry: entry)
-                let stillFailedAfterRepair = await MainActor.run { ArticleContent.isUnusable(entry.content) }
+                let stillFailedAfterRepair = await MainActor.run {
+                    ArticleContent.isUnusable(entry.content) || ArticleContent.isThin(entry.content)
+                }
                 if stillFailedAfterRepair {
                     await MainActor.run {
                         self.lastFetchError = WallabagError.articleUnavailable.localizedDescription

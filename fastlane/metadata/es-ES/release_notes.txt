@@ -1,3 +1,2 @@
-Los artículos que una web bloquea con el error «forbidden» ahora los descarga directamente la app, así que se pueden seguir guardando y leyendo.
-
-La posición de lectura se mantiene al salir de la app y volver a ella, y se ha corregido un fallo que podía cerrar la aplicación al volver al primer plano.
+- Los artículos que solo se cargaban como un avance ahora se obtienen por completo
+- Mejoras de estabilidad

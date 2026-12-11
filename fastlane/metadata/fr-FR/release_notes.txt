@@ -1,3 +1,2 @@
-Les articles qu'un site bloqué par une erreur « forbidden » sont désormais récupérés directement par l'app, qui peut donc toujours les enregistrer et les lire.
-
-La position de lecture est désormais conservée après avoir quitté l'app et y être revenu, et un plantage qui pouvait survenir au retour de l'app au premier plan a été corrigé.
+- Les articles qui s'affichaient uniquement sous forme d'extrait sont désormais récupérés en entier
+- Améliorations de la stabilité

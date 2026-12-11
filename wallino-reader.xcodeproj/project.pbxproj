@@ -10,7 +10,6 @@
 		09190AFB2ACD461B00634123 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0951C61729CC2EB000D8E8C6 /* Assets.xcassets */; };
 		0940869A2B684842000DA980 /* AddEntryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094086992B684842000DA980 /* AddEntryModel.swift */; };
 		094AA03E2629EB1F006E5605 /* wallabagTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094AA03D2629EB1F006E5605 /* wallabagTests.swift */; };
-		B4C0FFEE0000000000000001 /* EntryReadProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C0FFEE0000000000000002 /* EntryReadProgressTests.swift */; };
 		094AA05A2629EB60006E5605 /* ImageCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094A9FED2629E6BB006E5605 /* ImageCacheTests.swift */; };
 		094AA0692629EB98006E5605 /* ImageDownloaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094AA00F2629E739006E5605 /* ImageDownloaderTests.swift */; };
 		0951C61829CC2EB000D8E8C6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0951C61729CC2EB000D8E8C6 /* Assets.xcassets */; };
@@ -129,6 +128,7 @@
 		B4C0DE0000000000000003B2 /* SummaryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C0DE0000000000000003B1 /* SummaryViewModel.swift */; };
 		B4C0DE0000000000000003C2 /* EntryAIActionsMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C0DE0000000000000003C1 /* EntryAIActionsMenu.swift */; };
 		B4C0DE0000000000000003D2 /* SummarySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C0DE0000000000000003D1 /* SummarySheet.swift */; };
+		B4C0FFEE0000000000000001 /* EntryReadProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C0FFEE0000000000000002 /* EntryReadProgressTests.swift */; };
 		B4FAF7CD305BD92A00DC8A7A /* HTMLViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4FAF7CC305BD92A00DC8A7A /* HTMLViewerView.swift */; };
 		B4FAF7D1305BDA2C00DC8A7A /* privacy.html in Resources */ = {isa = PBXBuildFile; fileRef = B4FAF7CE305BDA2C00DC8A7A /* privacy.html */; };
 		B4FAF7D2305BDA2C00DC8A7A /* terms.html in Resources */ = {isa = PBXBuildFile; fileRef = B4FAF7CF305BDA2C00DC8A7A /* terms.html */; };
@@ -189,7 +189,6 @@
 		094AA00F2629E739006E5605 /* ImageDownloaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageDownloaderTests.swift; sourceTree = "<group>"; };
 		094AA03B2629EB1F006E5605 /* wallabagTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = wallabagTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		094AA03D2629EB1F006E5605 /* wallabagTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = wallabagTests.swift; sourceTree = "<group>"; };
-		B4C0FFEE0000000000000002 /* EntryReadProgressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryReadProgressTests.swift; sourceTree = "<group>"; };
 		094AA03F2629EB1F006E5605 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		0951C61729CC2EB000D8E8C6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		09564E0C2851C57200D39E95 /* SettingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingView.swift; sourceTree = "<group>"; };
@@ -317,6 +316,7 @@
 		B4C0DE0000000000000003B1 /* SummaryViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SummaryViewModel.swift; sourceTree = "<group>"; };
 		B4C0DE0000000000000003C1 /* EntryAIActionsMenu.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EntryAIActionsMenu.swift; sourceTree = "<group>"; };
 		B4C0DE0000000000000003D1 /* SummarySheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SummarySheet.swift; sourceTree = "<group>"; };
+		B4C0FFEE0000000000000002 /* EntryReadProgressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryReadProgressTests.swift; sourceTree = "<group>"; };
 		B4FAF7CC305BD92A00DC8A7A /* HTMLViewerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLViewerView.swift; sourceTree = "<group>"; };
 		B4FAF7CE305BDA2C00DC8A7A /* privacy.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = privacy.html; sourceTree = "<group>"; };
 		B4FAF7CF305BDA2C00DC8A7A /* terms.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = terms.html; sourceTree = "<group>"; };
@@ -1354,7 +1354,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "iOS-share_ext/iOS-share_extDebug.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 76FXG652LY;
 				INFOPLIST_FILE = "iOS-share_ext/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Wallino Debug";
@@ -1363,7 +1363,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.duoyun.wallino-reader.debug.ios-share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1378,7 +1378,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "iOS-share_ext/iOS-share_ext.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 76FXG652LY;
 				INFOPLIST_FILE = "iOS-share_ext/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Wallino Reader";
@@ -1387,7 +1387,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.duoyun.wallino-reader.ios-share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1454,7 +1454,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.1.3;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1515,7 +1515,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.1.3;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -1532,7 +1532,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = wallinoDebug.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 76FXG652LY;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
@@ -1543,7 +1543,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.duoyun.wallino-reader.debug";
 				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.duoyun.wallino-reader.debug";
 				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = "com.duoyun.wallino-reader.debug";
@@ -1566,7 +1566,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = wallino.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 76FXG652LY;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
@@ -1577,7 +1577,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.duoyun.wallino-reader";
 				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.duoyun.wallino-reader";
 				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = "com.duoyun.wallino-reader";
@@ -1600,7 +1600,7 @@
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 76FXG652LY;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1627,7 +1627,7 @@
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = 76FXG652LY;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;

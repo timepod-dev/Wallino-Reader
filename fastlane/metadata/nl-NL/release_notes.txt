@@ -1,3 +1,2 @@
-Artikelen die een website blokkeert met een ‘forbidden’-fout worden nu rechtstreeks door de app opgehaald, zodat ze alsnog kunnen worden opgeslagen en gelezen.
-
-De leespositie wordt nu onthouden wanneer je de app verlaat en terugkeert, en een crash die kon optreden wanneer de app weer op de voorgrond kwam, is opgelost.
+- Artikelen die alleen als preview werden geladen, worden nu volledig opgehaald
+- Stabiliteitsverbeteringen

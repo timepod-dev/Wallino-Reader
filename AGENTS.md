@@ -122,6 +122,19 @@ which still runs its own extraction on the supplied HTML.
   shells (for example PressReader) or pages with fewer than 30 visible body
   characters, and `.accessBlocked` when a 200 response is an anti-bot block page.
   Shared by app + extension.
+- `SharedLib/.../Features/ArticleFetch/RenderedArticleFetcher.swift` — hidden
+  `WKWebView` fallback (`ArticleRendering` protocol) for sites that serve only a
+  teaser to non-JS clients (SCMP). `ArticleFetcher.fetch` escalates to it only
+  when the plain HTML is thin (`ArticleContent.isThin`, floor
+  `minimumVisibleTextLength` = 3000 visible characters), and uses its result
+  only when the visible text is strictly longer, so the fallback can improve but
+  never downgrade the content. `isThin` is deliberately separate from
+  `isUnusable`: genuinely short articles must not show "Article unavailable".
+  `PageRenderer` keeps itself registered in a static table until it finishes,
+  because `WKWebView` holds its `navigationDelegate` weakly; without that the
+  renderer deallocates right after `load` and the continuation never resumes
+  (the add-entry flow stayed on "submitting…" forever). Its overall timeout is
+  the only thing that ends the fetch when the web content process dies.
 - `ArticleContent.isAccessBlocked` catches Akamai/TollBit block pages (for
   example The Telegraph) that a server-side fetch receives instead of the
   article. They look like readable text, so the other checks miss them. Markers:

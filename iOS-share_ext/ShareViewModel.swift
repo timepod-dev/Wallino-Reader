@@ -331,11 +331,12 @@ extension ShareViewModel {
             WallabagUserDefaults.enqueueContentRepair(entry.id)
 
             // Wallabag could not retrieve the article server-side (anti-bot
-            // wall, paywall, ...): fetch it on the device and push the HTML.
-            // Do not leave a broken entry behind when the fetch also fails.
-            if ArticleContent.isUnusable(entry.content) {
+            // wall, paywall, ...) or only received a teaser: fetch it on the
+            // device and push the HTML. Do not leave a broken entry behind when
+            // the fetch also fails.
+            if ArticleContent.isUnusable(entry.content) || ArticleContent.isThin(entry.content) {
                 guard let repaired = await repairedEntry(entry, fallbackURL: url),
-                      !ArticleContent.isUnusable(repaired.content)
+                      !ArticleContent.isUnusable(repaired.content) && !ArticleContent.isThin(repaired.content)
                 else {
                     do {
                         try await kit.delete(to: WallabagEntryEndpoint.delete(id: entry.id))

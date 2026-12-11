@@ -35,6 +35,21 @@ public enum ArticleContent {
         return isFetchingError(content) || isLikelyJavaScriptShell(content) || isAccessBlocked(content)
     }
 
+    /// Some sites (for example SCMP) serve only a teaser to non-JS clients: the
+    /// title plus the first few paragraphs, which is legitimate prose and passes
+    /// the checks above. Such a body is short, so a visible-text floor is used to
+    /// flag it as suspiciously thin and trigger a rendered re-fetch.
+    public static let minimumVisibleTextLength = 3000
+
+    /// Whether the visible text of the content is below the floor, i.e. the
+    /// fetch probably returned a paywall teaser instead of the full article.
+    public static func isThin(_ content: String?) -> Bool {
+        guard let content, !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return true
+        }
+        return visibleText(from: content).count < minimumVisibleTextLength
+    }
+
     /// Short plain-text bodies that a CDN/WAF layer returns instead of the
     /// article (for example Fastly's 9-byte "Forbidden" for The Guardian).
     /// The same words can appear in a real article, so a body only counts as
@@ -145,6 +160,12 @@ public enum ArticleContent {
 /// User-Agent. Wallabag can then run its own extraction on the provided HTML,
 /// which sidesteps server-side fetching problems (anti-bot walls, paywalls,
 /// stale site configurations).
+///
+/// When the plain HTTP response is suspiciously thin (a site serving only a
+/// teaser to non-JS clients), the fetcher escalates to a rendered fetch in a
+/// hidden `WKWebView`. The rendered result is only used when its visible text
+/// is strictly longer, so the fallback can only improve the content, never
+/// downgrade it.
 public struct ArticleFetcher {
     public enum FetchError: Error {
         case invalidURL
@@ -155,12 +176,34 @@ public struct ArticleFetcher {
     }
 
     private let session: URLSession
+    private let rendered: ArticleRendering
 
-    public init(session: URLSession? = nil) {
+    public init(session: URLSession? = nil, rendered: ArticleRendering = RenderedArticleFetcher()) {
         self.session = session ?? ArticleFetcher.makeSession()
+        self.rendered = rendered
     }
 
     public func fetch(url: String) async throws -> FetchedArticle {
+        let plain = try await fetchPlain(url: url)
+
+        // A plain result that is already a full article needs no escalation.
+        guard ArticleContent.isThin(plain.html) else {
+            return plain
+        }
+
+        // The plain HTML is suspiciously thin: escalate to a rendered fetch.
+        // The rendered result is only used when its visible text is strictly
+        // longer, so the fallback can only improve the content, never downgrade
+        // it.
+        if let renderedResult = try? await rendered.fetch(url: url),
+           ArticleContent.visibleText(from: renderedResult.html).count > ArticleContent.visibleText(from: plain.html).count {
+            return renderedResult
+        }
+
+        return plain
+    }
+
+    private func fetchPlain(url: String) async throws -> FetchedArticle {
         guard let target = URL(string: url.trimmingCharacters(in: .whitespacesAndNewlines)),
               let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https"
         else {

@@ -1,2 +1,2 @@
-Articles that a website blocks with a "forbidden" error are now fetched directly by the app, so they can still be saved and read.
-The reading position is now remembered when you switch away from the app and return, and a crash that could happen when the app came back to the foreground has been fixed.
+- Articles that only loaded as a teaser are now fetched in full
+- Stability improvements

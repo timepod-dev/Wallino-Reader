@@ -1,3 +1,2 @@
-Gli articoli che un sito blocca con un errore «forbidden» vengono ora scaricati direttamente dall'app, così possono comunque essere salvati e letti.
-
-La posizione di lettura viene ora mantenuta quando si esce dall'app e si torna, ed è stato corretto un crash che poteva verificarsi al ritorno dell'app in primo piano.
+- Gli articoli che si caricavano solo come anteprima ora vengono recuperati per intero
+- Miglioramenti della stabilità

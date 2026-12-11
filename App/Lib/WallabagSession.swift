@@ -92,8 +92,9 @@ final class WallabagSession: ObservableObject {
         WallabagUserDefaults.enqueueContentRepair(wallabagEntry.id)
 
         // When the server cannot retrieve the article (anti-bot wall, paywall,
-        // stale site config), fetch it on the device and push the HTML back.
-        if ArticleContent.isUnusable(wallabagEntry.content) {
+        // stale site config) or only received a teaser, fetch it on the device
+        // and push the HTML back.
+        if ArticleContent.isUnusable(wallabagEntry.content) || ArticleContent.isThin(wallabagEntry.content) {
             guard let repaired = try? await repairContent(id: wallabagEntry.id, url: wallabagEntry.url ?? url) else {
                 // Do not leave a broken entry behind.
                 do {

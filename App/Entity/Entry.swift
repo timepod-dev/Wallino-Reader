@@ -96,6 +96,6 @@ extension Entry {
     }
 
     var isContentUnavailable: Bool {
-        ArticleContent.isUnusable(content)
+        ArticleContent.isUnusable(content) || ArticleContent.isThin(content)
     }
 }

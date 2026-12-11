@@ -1,6 +1,29 @@
 @testable import SharedLib
 import XCTest
 
+/// Test double for `ArticleRendering` that returns fixed content or throws.
+private struct StubRenderedArticleFetcher: ArticleRendering {
+    let html: String?
+    let error: (any Error)?
+
+    init(html: String) {
+        self.html = html
+        self.error = nil
+    }
+
+    init(error: any Error) {
+        self.html = nil
+        self.error = error
+    }
+
+    func fetch(url: String) async throws -> FetchedArticle {
+        if let error {
+            throw error
+        }
+        return FetchedArticle(title: nil, html: html ?? "")
+    }
+}
+
 final class ArticleFetcherTests: XCTestCase {
     // MARK: - isFetchingError
 
@@ -174,13 +197,60 @@ final class ArticleFetcherTests: XCTestCase {
     }
 
     func testFetchReturnsReadableContent() async throws {
-        MockURLProtocol.responseData = Data("<html><body><p>This is a long enough article body for the fetcher to accept.</p></body></html>".utf8)
+        let body = String(repeating: "This is a long enough article body for the fetcher to accept. ", count: 120)
+        MockURLProtocol.responseData = Data("<html><body><p>\(body)</p></body></html>".utf8)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]
         let fetcher = ArticleFetcher(session: URLSession(configuration: configuration))
 
         let article = try await fetcher.fetch(url: "https://example.com/article")
         XCTAssertTrue(article.html.contains("long enough article body"))
+    }
+
+    // MARK: - Escalation to a rendered fetch
+
+    func testThinPlainContentEscalatesToRenderedFetch() async throws {
+        // The plain response is a short teaser, below the visible-text floor.
+        let teaser = "<html><body><p>Just the first few paragraphs of the article.</p></body></html>"
+        MockURLProtocol.responseData = Data(teaser.utf8)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockURLProtocol.self]
+        // The rendered fetcher returns a strictly longer body, so it wins.
+        let rendered = StubRenderedArticleFetcher(html: "<html><body><p>\(String(repeating: "full article text ", count: 400))</p></body></html>")
+        let fetcher = ArticleFetcher(session: URLSession(configuration: configuration), rendered: rendered)
+
+        let article = try await fetcher.fetch(url: "https://example.com/article")
+        XCTAssertEqual(ArticleContent.visibleText(from: article.html).count, ArticleContent.visibleText(from: "<html><body><p>\(String(repeating: "full article text ", count: 400))</p></body></html>").count)
+        XCTAssertTrue(article.html.contains("full article text"))
+    }
+
+    func testRenderedFetchIsNotUsedWhenNotLonger() async throws {
+        // The plain response is thin (under the 3000-char threshold) but over the
+        // 30-char minimum, so the rendered response is only used when it is longer.
+        // Here the rendered response is not longer, so the plain result is kept.
+        let plain = "<html><body><p>" + String(repeating: "This is a teaser. ", count: 20) + "</p></body></html>"
+        MockURLProtocol.responseData = Data(plain.utf8)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockURLProtocol.self]
+        let rendered = StubRenderedArticleFetcher(html: "<html><body><p>Even shorter.</p></body></html>")
+        let fetcher = ArticleFetcher(session: URLSession(configuration: configuration), rendered: rendered)
+
+        let article = try await fetcher.fetch(url: "https://example.com/article")
+        // The plain result is kept because the rendered response is not longer.
+        XCTAssertTrue(article.html.contains("This is a teaser."))
+    }
+
+    func testThinPlainContentWithoutRenderedFallbackKeepsPlain() async throws {
+        // When the rendered fetcher fails, the thin plain result is still
+        // returned rather than throwing.
+        let teaser = "<html><body><p>Just the first few paragraphs.</p></body></html>"
+        MockURLProtocol.responseData = Data(teaser.utf8)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockURLProtocol.self]
+        let fetcher = ArticleFetcher(session: URLSession(configuration: configuration), rendered: StubRenderedArticleFetcher(error: ArticleFetcher.FetchError.emptyResponse))
+
+        let article = try await fetcher.fetch(url: "https://example.com/article")
+        XCTAssertEqual(ArticleContent.visibleText(from: article.html), "Just the first few paragraphs.")
     }
 
     private var javaScriptShell: String {

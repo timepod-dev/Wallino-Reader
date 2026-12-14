@@ -179,3 +179,10 @@
 "Copy" = "Kopyala";
 "Copied" = "Kopyalandı";
 "Done" = "Bitti";
+
+// Error messages
+"Wrong credentials or not authorized" = "Hatalı kimlik bilgileri veya yetkilendirilmemiş";
+"The server returned an error. Please try again later." = "Sunucu bir hatayı döndürdü. Lütfen daha sonra tekrar deneyin.";
+"Invalid server URL or API endpoint." = "Geçersiz sunucu URL'si veya API uç noktası.";
+"The server returned a malformed response." = "Sunucu biçimi bozuk bir yanıt döndürdü.";
+"Your session has expired, please log in again." = "Oturumunuzun süresi doldu, lütfen tekrar giriş yapın.";

@@ -179,3 +179,10 @@
 "Copy" = "拷貝";
 "Copied" = "已拷貝";
 "Done" = "完成";
+
+// Error messages
+"Wrong credentials or not authorized" = "錯誤的憑證或未授權";
+"The server returned an error. Please try again later." = "伺服器發生錯誤，請稍後再試。";
+"Invalid server URL or API endpoint." = "無效的伺服器 URL 或 API 端點。";
+"The server returned a malformed response." = "伺服器傳回了格式錯誤的回應。";
+"Your session has expired, please log in again." = "您的工作階段已過期，請重新登入。";

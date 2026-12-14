@@ -179,3 +179,10 @@
 "Copy" = "Kopiëren";
 "Copied" = "Gekopieerd";
 "Done" = "Gereed";
+
+// Error messages
+"Wrong credentials or not authorized" = "Onjuiste inloggegevens of niet gemachtigd";
+"The server returned an error. Please try again later." = "De server gaf een fout terug. Probeer het later opnieuw.";
+"Invalid server URL or API endpoint." = "Ongeldige server-URL of API-eindpunt.";
+"The server returned a malformed response." = "De server gaf een onleesbare response terug.";
+"Your session has expired, please log in again." = "Uw sessie is verlopen, log opnieuw in.";

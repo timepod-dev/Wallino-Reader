@@ -179,3 +179,10 @@
 "Copy" = "Kopieren";
 "Copied" = "Kopiert";
 "Done" = "Fertig";
+
+// Error messages
+"Wrong credentials or not authorized" = "Falsche Zugangsdaten oder nicht autorisiert";
+"The server returned an error. Please try again later." = "Der Server hat einen Fehler zurückgegeben. Bitte versuchen Sie es später erneut.";
+"Invalid server URL or API endpoint." = "Ungültige Server-URL oder API-Endpunkt.";
+"The server returned a malformed response." = "Der Server hat eine fehlerhafte Antwort zurückgegeben.";
+"Your session has expired, please log in again." = "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.";

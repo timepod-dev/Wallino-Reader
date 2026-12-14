@@ -179,3 +179,10 @@
 "Copy" = "Kopiraj";
 "Copied" = "Kopirano";
 "Done" = "Gotovo";
+
+// Error messages
+"Wrong credentials or not authorized" = "Pogrešne vjerodajnice ili nije ovlašten";
+"The server returned an error. Please try again later." = "Poslužitelj je vratio pogrešku. Pokušajte ponovno kasnije.";
+"Invalid server URL or API endpoint." = "Neispravni URL poslužitelja ili API krajnje točke.";
+"The server returned a malformed response." = "Poslužitelj je vratio neispravan odgovor.";
+"Your session has expired, please log in again." = "Vaša je sesija istekla, prijavite se ponovno.";

@@ -179,3 +179,10 @@
 "Copy" = "Копировать";
 "Copied" = "Скопировано";
 "Done" = "Готово";
+
+// Error messages
+"Wrong credentials or not authorized" = "Неверные учётные данные или нет прав доступа";
+"The server returned an error. Please try again later." = "Сервер вернул ошибку. Пожалуйста, повторите попытку позже.";
+"Invalid server URL or API endpoint." = "Недопустимый URL сервера или конечная точка API.";
+"The server returned a malformed response." = "Сервер вернул некорректный ответ.";
+"Your session has expired, please log in again." = "Срок действия сессии истёк, войдите снова.";

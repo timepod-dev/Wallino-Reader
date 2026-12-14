@@ -179,3 +179,10 @@
 "Copy" = "コピー";
 "Copied" = "コピーしました";
 "Done" = "完了";
+
+// Error messages
+"Wrong credentials or not authorized" = "認証情報が正しくないか、権限がありません";
+"The server returned an error. Please try again later." = "サーバーがエラーを返しました。後でもう一度お試しください。";
+"Invalid server URL or API endpoint." = "サーバーURLまたはAPIエンドポイントが無効です。";
+"The server returned a malformed response." = "サーバーが不正な応答を返しました。";
+"Your session has expired, please log in again." = "セッションが期限切れです。もう一度ログインしてください。";

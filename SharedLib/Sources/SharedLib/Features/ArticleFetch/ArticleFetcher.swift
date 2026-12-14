@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Result of fetching an article's HTML from the device.
 public struct FetchedArticle {
@@ -162,11 +163,14 @@ public enum ArticleContent {
 /// stale site configurations).
 ///
 /// When the plain HTTP response is suspiciously thin (a site serving only a
-/// teaser to non-JS clients), the fetcher escalates to a rendered fetch in a
-/// hidden `WKWebView`. The rendered result is only used when its visible text
-/// is strictly longer, so the fallback can only improve the content, never
-/// downgrade it.
+/// teaser to non-JS clients) or the plain request itself is rejected, the
+/// fetcher escalates to a rendered fetch in a hidden `WKWebView`, which
+/// carries a genuine browser fingerprint. The rendered result is only used
+/// when its visible text is strictly longer, so the fallback can only improve
+/// the content, never downgrade it.
 public struct ArticleFetcher {
+    private static let logger = Logger(subsystem: "com.duoyun.wallino-reader", category: "ArticleFetcher")
+
     public enum FetchError: Error {
         case invalidURL
         case decodingFailed
@@ -184,23 +188,36 @@ public struct ArticleFetcher {
     }
 
     public func fetch(url: String) async throws -> FetchedArticle {
-        let plain = try await fetchPlain(url: url)
+        do {
+            let plain = try await fetchPlain(url: url)
 
-        // A plain result that is already a full article needs no escalation.
-        guard ArticleContent.isThin(plain.html) else {
+            // A plain result that is already a full article needs no escalation.
+            guard ArticleContent.isThin(plain.html) else {
+                return plain
+            }
+
+            // The plain HTML is suspiciously thin: escalate to a rendered fetch.
+            // The rendered result is only used when its visible text is strictly
+            // longer, so the fallback can only improve the content, never downgrade
+            // it.
+            ArticleFetcher.logger.info("Plain HTML is thin, trying the rendered fetcher")
+            if let renderedResult = try? await rendered.fetch(url: url),
+               ArticleContent.visibleText(from: renderedResult.html).count > ArticleContent.visibleText(from: plain.html).count {
+                ArticleFetcher.logger.info("Using the rendered HTML")
+                return renderedResult
+            }
+
             return plain
-        }
-
-        // The plain HTML is suspiciously thin: escalate to a rendered fetch.
-        // The rendered result is only used when its visible text is strictly
-        // longer, so the fallback can only improve the content, never downgrade
-        // it.
-        if let renderedResult = try? await rendered.fetch(url: url),
-           ArticleContent.visibleText(from: renderedResult.html).count > ArticleContent.visibleText(from: plain.html).count {
+        } catch {
+            // The plain request was rejected or unreadable (for example the
+            // site's WAF answered a non-browser client with 403 "Forbidden").
+            // A hidden WKWebView carries a genuine browser fingerprint, so
+            // retry the request there before giving up.
+            ArticleFetcher.logger.info("Plain fetch failed (\(String(describing: error), privacy: .public)), trying the rendered fetcher")
+            let renderedResult = try await rendered.fetch(url: url)
+            ArticleFetcher.logger.info("Rendered fetch succeeded")
             return renderedResult
         }
-
-        return plain
     }
 
     private func fetchPlain(url: String) async throws -> FetchedArticle {
@@ -226,7 +243,18 @@ public struct ArticleFetcher {
 
         let (data, response) = try await session.data(for: request)
 
+        let decoded = responseTextEncoding(from: response).flatMap { String(data: data, encoding: $0) }
+            ?? String(data: data, encoding: .utf8)
+            ?? String(data: data, encoding: .isoLatin1)
+
         if let httpResponse = response as? HTTPURLResponse, !(200 ..< 400).contains(httpResponse.statusCode) {
+            // CDN/WAF block pages answer with a non-2xx status (Fastly returns
+            // 403 with a 9-byte "Forbidden" body), so inspect the body before
+            // giving up: it tells the caller whether the request was blocked or
+            // simply failed.
+            if let decoded, ArticleContent.isAccessBlocked(decoded) {
+                throw FetchError.accessBlocked
+            }
             throw FetchError.emptyResponse
         }
 
@@ -234,11 +262,7 @@ public struct ArticleFetcher {
             throw FetchError.emptyResponse
         }
 
-        let html = responseTextEncoding(from: response).flatMap { String(data: data, encoding: $0) }
-            ?? String(data: data, encoding: .utf8)
-            ?? String(data: data, encoding: .isoLatin1)
-
-        guard let html, !html.isEmpty else {
+        guard let html = decoded, !html.isEmpty else {
             throw FetchError.decodingFailed
         }
 

@@ -95,8 +95,13 @@ final class WallabagSession: ObservableObject {
         // stale site config) or only received a teaser, fetch it on the device
         // and push the HTML back.
         if ArticleContent.isUnusable(wallabagEntry.content) || ArticleContent.isThin(wallabagEntry.content) {
-            guard let repaired = try? await repairContent(id: wallabagEntry.id, url: wallabagEntry.url ?? url) else {
-                // Do not leave a broken entry behind.
+            if let repaired = try? await repairContent(id: wallabagEntry.id, url: wallabagEntry.url ?? url) {
+                wallabagEntry = repaired
+            } else if ArticleContent.isUnusable(wallabagEntry.content) {
+                // The server content is a fetching error, a JavaScript shell or a
+                // block page and the device could not replace it, so do not leave
+                // a broken entry behind. Thin-but-readable content is kept: the
+                // article may simply be short.
                 do {
                     try await performAuthenticated {
                         try await kit.delete(to: WallabagEntryEndpoint.delete(id: wallabagEntry.id))
@@ -107,7 +112,6 @@ final class WallabagSession: ObservableObject {
                 }
                 throw WallabagError.articleUnavailable
             }
-            wallabagEntry = repaired
         }
 
         WallabagUserDefaults.removeContentRepair(wallabagEntry.id)

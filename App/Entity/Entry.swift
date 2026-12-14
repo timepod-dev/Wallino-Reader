@@ -96,6 +96,10 @@ extension Entry {
     }
 
     var isContentUnavailable: Bool {
-        ArticleContent.isUnusable(content) || ArticleContent.isThin(content)
+        // Only genuinely unusable content (a fetching-error placeholder, a
+        // JavaScript-only shell, or an anti-bot block page) hides the reader.
+        // `isThin` is a teaser heuristic for choosing a better fetch source, not
+        // a verdict on the content: real articles can be shorter than the floor.
+        ArticleContent.isUnusable(content)
     }
 }

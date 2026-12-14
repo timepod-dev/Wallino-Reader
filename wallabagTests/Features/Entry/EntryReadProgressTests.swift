@@ -70,4 +70,25 @@ final class EntryReadProgressTests: XCTestCase {
         entry.screenPosition = -10
         XCTAssertEqual(entry.readProgress, 0)
     }
+
+    // MARK: - Content availability
+
+    /// A real but short article is below the teaser floor, which must not hide it.
+    func testShortArticleContentIsAvailable() {
+        let entry = makeEntry()
+        entry.content = "<p>" + String(repeating: "word ", count: 200) + "</p>"
+        XCTAssertFalse(entry.isContentUnavailable)
+    }
+
+    func testFetchingErrorMessageContentIsUnavailable() {
+        let entry = makeEntry()
+        entry.content = "<p>wallabag can't retrieve contents for this article</p>"
+        XCTAssertTrue(entry.isContentUnavailable)
+    }
+
+    func testBlockPageContentIsUnavailable() {
+        let entry = makeEntry()
+        entry.content = "Forbidden"
+        XCTAssertTrue(entry.isContentUnavailable)
+    }
 }

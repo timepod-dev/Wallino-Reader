@@ -335,9 +335,12 @@ extension ShareViewModel {
             // device and push the HTML. Do not leave a broken entry behind when
             // the fetch also fails.
             if ArticleContent.isUnusable(entry.content) || ArticleContent.isThin(entry.content) {
-                guard let repaired = await repairedEntry(entry, fallbackURL: url),
-                      !ArticleContent.isUnusable(repaired.content) && !ArticleContent.isThin(repaired.content)
-                else {
+                let repaired = await repairedEntry(entry, fallbackURL: url)
+                if let repaired, !ArticleContent.isUnusable(repaired.content) {
+                    // Thin-but-readable content is accepted: the article may
+                    // simply be short, and it must not be dropped as broken.
+                    entry = repaired
+                } else if ArticleContent.isUnusable(entry.content) {
                     do {
                         try await kit.delete(to: WallabagEntryEndpoint.delete(id: entry.id))
                         WallabagUserDefaults.removeContentRepair(entry.id)
@@ -347,7 +350,6 @@ extension ShareViewModel {
                     failed = true
                     continue
                 }
-                entry = repaired
             }
 
             WallabagUserDefaults.removeContentRepair(entry.id)

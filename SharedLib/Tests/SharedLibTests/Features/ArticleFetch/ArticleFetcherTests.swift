@@ -2,9 +2,10 @@
 import XCTest
 
 /// Test double for `ArticleRendering` that returns fixed content or throws.
-private struct StubRenderedArticleFetcher: ArticleRendering {
+private final class StubRenderedArticleFetcher: ArticleRendering {
     let html: String?
     let error: (any Error)?
+    private(set) var didFetchCall = false
 
     init(html: String) {
         self.html = html
@@ -17,6 +18,7 @@ private struct StubRenderedArticleFetcher: ArticleRendering {
     }
 
     func fetch(url: String) async throws -> FetchedArticle {
+        didFetchCall = true
         if let error {
             throw error
         }
@@ -137,11 +139,49 @@ final class ArticleFetcherTests: XCTestCase {
         MockURLProtocol.responseData = Data(akamaiBlockPage.utf8)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]
-        let fetcher = ArticleFetcher(session: URLSession(configuration: configuration))
+        let fetcher = ArticleFetcher(
+            session: URLSession(configuration: configuration),
+            rendered: StubRenderedArticleFetcher(error: ArticleFetcher.FetchError.accessBlocked)
+        )
 
         do {
             _ = try await fetcher.fetch(url: "https://example.com/article")
             XCTFail("Expected accessBlocked")
+        } catch ArticleFetcher.FetchError.accessBlocked {
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testFetchEscalatesToRenderedFetcherWhenPlainFetchFails() async {
+        MockURLProtocol.responseData = Data("<html><body>plain</body></html>".utf8)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockURLProtocol.self]
+        let renderedStub = StubRenderedArticleFetcher(html: "rendered")
+        let fetcher = ArticleFetcher(
+            session: URLSession(configuration: configuration),
+            rendered: renderedStub
+        )
+
+        let content = try? await fetcher.fetch(url: "https://example.com/article")
+
+        XCTAssertTrue(renderedStub.didFetchCall)
+        XCTAssertEqual(content?.html, "rendered")
+    }
+
+    func testFetchThrowsWhenBothPlainAndRenderedFail() async {
+        MockURLProtocol.responseData = Data("<html><body>plain</body></html>".utf8)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockURLProtocol.self]
+        let errorStub = StubRenderedArticleFetcher(error: ArticleFetcher.FetchError.accessBlocked)
+        let fetcher = ArticleFetcher(
+            session: URLSession(configuration: configuration),
+            rendered: errorStub
+        )
+
+        do {
+            _ = try await fetcher.fetch(url: "https://example.com/article")
+            XCTFail("Expected error")
         } catch ArticleFetcher.FetchError.accessBlocked {
         } catch {
             XCTFail("Unexpected error: \(error)")
@@ -185,7 +225,12 @@ final class ArticleFetcherTests: XCTestCase {
         MockURLProtocol.responseData = Data(javaScriptShell.utf8)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]
-        let fetcher = ArticleFetcher(session: URLSession(configuration: configuration))
+        // The rendered fallback also cannot read the shell, so it throws and the
+        // error propagates.
+        let fetcher = ArticleFetcher(
+            session: URLSession(configuration: configuration),
+            rendered: StubRenderedArticleFetcher(error: ArticleFetcher.FetchError.noReadableContent)
+        )
 
         do {
             _ = try await fetcher.fetch(url: "https://example.com/article")

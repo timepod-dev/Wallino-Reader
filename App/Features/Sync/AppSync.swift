@@ -170,7 +170,9 @@ extension AppSync {
 
             do {
                 try await session.repairContent(entry: entry)
-                if ArticleContent.isUnusable(entry.content) || ArticleContent.isThin(entry.content) {
+                // Thin-but-readable content counts as repaired; only content that
+                // is still unusable stays queued.
+                if ArticleContent.isUnusable(entry.content) {
                     remaining.append(id)
                     lastFetchError = WallabagError.articleUnavailable.localizedDescription
                 }
@@ -201,8 +203,11 @@ extension AppSync {
 
             do {
                 try await session.repairContent(entry: entry)
+                // A repair that leaves thin-but-readable content is a success:
+                // the article is simply short (or wallabag's extraction trims it),
+                // so it must not be reported as unavailable.
                 let stillFailedAfterRepair = await MainActor.run {
-                    ArticleContent.isUnusable(entry.content) || ArticleContent.isThin(entry.content)
+                    ArticleContent.isUnusable(entry.content)
                 }
                 if stillFailedAfterRepair {
                     await MainActor.run {
